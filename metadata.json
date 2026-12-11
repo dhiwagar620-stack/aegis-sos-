@@ -1,0 +1,6 @@
+{
+  "name": "Aegis SOS",
+  "description": "High-security personal emergency SOS app with biometric vault lock, long-press distress beacon, automatic camera evidence capture, encrypted cloud vault, real-time GPS tracking, offline cache sync, and 100m nearby alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

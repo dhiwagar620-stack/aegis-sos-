@@ -1,0 +1,505 @@
+{
+  "entities": {
+    "UserSecurityProfile": {
+      "title": "UserSecurityProfile",
+      "description": "Private user security settings and SOS preferences stored under /users/{userId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name or responder callsign (1-60 chars)."
+        },
+        "biometricLockEnabled": {
+          "type": "boolean",
+          "description": "Whether biometric authentication is required to unlock the vault and disarm SOS."
+        },
+        "autoCameraEnabled": {
+          "type": "boolean",
+          "description": "Whether the camera automatically captures evidence photos when SOS triggers."
+        },
+        "nearbyRadiusMeters": {
+          "type": "number",
+          "description": "Approximation range in meters for nearby alerts (default 100)."
+        },
+        "customSosMessage": {
+          "type": "string",
+          "description": "Custom emergency distress message appended to alerts (max 240 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "biometricLockEnabled",
+        "autoCameraEnabled",
+        "nearbyRadiusMeters",
+        "customSosMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmergencyContact": {
+      "title": "EmergencyContact",
+      "description": "Pre-registered emergency contact stored privately under /users/{userId}/contacts/{contactId}.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Contact full name (1-80 chars)."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Phone number for automatic SMS/MMS alerts (5-25 chars)."
+        },
+        "relationship": {
+          "type": "string",
+          "description": "Relationship label such as Family, Partner, Medical, Security (1-40 chars)."
+        },
+        "autoSmsEnabled": {
+          "type": "boolean",
+          "description": "Whether automatic SMS alert dispatch is enabled for this contact."
+        },
+        "priorityOrder": {
+          "type": "integer",
+          "description": "Dispatch priority order (1-20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "name",
+        "phoneNumber",
+        "relationship",
+        "autoSmsEnabled",
+        "priorityOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EncryptedVaultRecord": {
+      "title": "EncryptedVaultRecord",
+      "description": "AES-256-GCM encrypted SOS evidence and photo payload stored under /users/{userId}/vault_records/{recordId}.",
+      "type": "object",
+      "properties": {
+        "incidentId": {
+          "type": "string",
+          "description": "Unique SOS incident identifier."
+        },
+        "cipherTextBase64": {
+          "type": "string",
+          "description": "Base64-encoded AES-256-GCM ciphertext of compressed JPEG photo or encrypted SOS bundle (max 600000 chars)."
+        },
+        "ivBase64": {
+          "type": "string",
+          "description": "Base64-encoded 12-byte GCM initialization vector (1-64 chars)."
+        },
+        "sha256Hash": {
+          "type": "string",
+          "description": "Hex SHA-256 integrity digest of plaintext evidence (1-128 chars)."
+        },
+        "encryptionAlgo": {
+          "type": "string",
+          "enum": ["AES-256-GCM"],
+          "description": "Encryption algorithm identifier."
+        },
+        "hasPhotoEvidence": {
+          "type": "boolean",
+          "description": "Indicates whether an encrypted camera photo is embedded."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "High-precision GPS latitude (-90 to 90)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "High-precision GPS longitude (-180 to 180)."
+        },
+        "accuracyMeters": {
+          "type": "number",
+          "description": "GPS horizontal accuracy in meters."
+        },
+        "smsRecipientsCount": {
+          "type": "integer",
+          "description": "Number of emergency contacts notified via SMS."
+        },
+        "nearbyAlertSent": {
+          "type": "boolean",
+          "description": "Whether a 100m nearby emergency beacon was broadcast."
+        },
+        "capturedOffline": {
+          "type": "boolean",
+          "description": "Whether this record was initially cached offline before syncing."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "RESOLVED"],
+          "description": "Incident lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "incidentId",
+        "cipherTextBase64",
+        "ivBase64",
+        "sha256Hash",
+        "encryptionAlgo",
+        "hasPhotoEvidence",
+        "latitude",
+        "longitude",
+        "accuracyMeters",
+        "smsRecipientsCount",
+        "nearbyAlertSent",
+        "capturedOffline",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LocationTrailPoint": {
+      "title": "LocationTrailPoint",
+      "description": "Real-time high-precision GPS breadcrumb stored under /users/{userId}/location_trail/{pointId}.",
+      "type": "object",
+      "properties": {
+        "incidentId": {
+          "type": "string",
+          "description": "Associated SOS incident ID."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "GPS latitude (-90 to 90)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "GPS longitude (-180 to 180)."
+        },
+        "accuracyMeters": {
+          "type": "number",
+          "description": "GPS accuracy radius in meters."
+        },
+        "speedMps": {
+          "type": "number",
+          "description": "Device ground speed in meters per second."
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "incidentId",
+        "latitude",
+        "longitude",
+        "accuracyMeters",
+        "speedMps",
+        "recordedAt"
+      ]
+    },
+    "NearbySosBeacon": {
+      "title": "NearbySosBeacon",
+      "description": "PII-free real-time distress beacon for 100m nearby alerts stored at /nearby_beacons/{beaconId}.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "description": "Authenticated UID of the person triggering the SOS."
+        },
+        "senderAlias": {
+          "type": "string",
+          "description": "Non-PII first name or callsign (1-40 chars)."
+        },
+        "gridCell": {
+          "type": "string",
+          "description": "Spatial ~1km grid cell key formatted as latIdx_lngIdx for bounded proximity queries."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Live high-precision latitude (-90 to 90)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Live high-precision longitude (-180 to 180)."
+        },
+        "accuracyMeters": {
+          "type": "number",
+          "description": "GPS accuracy in meters."
+        },
+        "radiusMeters": {
+          "type": "number",
+          "description": "Alert approximation range in meters (default 100)."
+        },
+        "alertMessage": {
+          "type": "string",
+          "description": "Emergency alert text broadcast to nearby devices (1-240 chars)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "RESOLVED"],
+          "description": "Beacon lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "senderUid",
+        "senderAlias",
+        "gridCell",
+        "latitude",
+        "longitude",
+        "accuracyMeters",
+        "radiusMeters",
+        "alertMessage",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DevicePairingCode": {
+      "title": "DevicePairingCode",
+      "description": "Short non-PII pairing code mapping an installed Aegis phone to its Firebase UID for multi-phone linking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase UID of the phone owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown when another phone pairs with this code (1-60 chars)."
+        },
+        "deviceLabel": {
+          "type": "string",
+          "description": "Android device model label (1-60 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "displayName",
+        "deviceLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LinkedPhone": {
+      "title": "LinkedPhone",
+      "description": "Trusted peer phone paired under /users/{userId}/linked_phones/{linkId} to receive real-time in-app SOS alerts.",
+      "type": "object",
+      "properties": {
+        "peerUid": {
+          "type": "string",
+          "description": "Authenticated UID of the linked phone."
+        },
+        "peerName": {
+          "type": "string",
+          "description": "Display name of the linked phone owner (1-60 chars)."
+        },
+        "peerDeviceLabel": {
+          "type": "string",
+          "description": "Model label of the linked phone (1-60 chars)."
+        },
+        "pairingCode": {
+          "type": "string",
+          "description": "Pairing code used to link this phone (4-24 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "peerUid",
+        "peerName",
+        "peerDeviceLabel",
+        "pairingCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InAppSosAlert": {
+      "title": "InAppSosAlert",
+      "description": "Real-time in-app SOS and emergency info dispatch scoped strictly to senderUid and linked recipientUids phones.",
+      "type": "object",
+      "properties": {
+        "incidentId": {
+          "type": "string",
+          "description": "Associated SOS incident identifier (1-128 chars)."
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Authenticated UID of the sender."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of the sender (1-60 chars)."
+        },
+        "senderDevice": {
+          "type": "string",
+          "description": "Model name of the sending phone (1-60 chars)."
+        },
+        "triggerMethod": {
+          "type": "string",
+          "enum": ["BIOMETRIC_SENSOR", "LONG_PRESS", "IN_APP_INFO"],
+          "description": "How this alert was triggered."
+        },
+        "alertMessage": {
+          "type": "string",
+          "description": "Primary SOS message (1-300 chars)."
+        },
+        "extraInfo": {
+          "type": "string",
+          "description": "Additional emergency details sent through the app (0-500 chars)."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Live GPS latitude (-90 to 90)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Live GPS longitude (-180 to 180)."
+        },
+        "accuracyMeters": {
+          "type": "number",
+          "description": "GPS accuracy in meters."
+        },
+        "hasPhoto": {
+          "type": "boolean",
+          "description": "Whether a compressed spot photo is embedded for linked phones."
+        },
+        "photoBase64": {
+          "type": "string",
+          "description": "Optional Base64 JPEG emergency spot photo shared strictly with recipientUids (0-260000 chars)."
+        },
+        "recipientUids": {
+          "type": "array",
+          "description": "Bounded list (1-20) of authorized linked phone UIDs receiving this alert."
+        },
+        "acknowledgedByUids": {
+          "type": "array",
+          "description": "Bounded list (0-20) of recipient UIDs who confirmed receiving the alert."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "RESOLVED"],
+          "description": "Alert lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "incidentId",
+        "senderUid",
+        "senderName",
+        "senderDevice",
+        "triggerMethod",
+        "alertMessage",
+        "extraInfo",
+        "latitude",
+        "longitude",
+        "accuracyMeters",
+        "hasPhoto",
+        "photoBase64",
+        "recipientUids",
+        "acknowledgedByUids",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSecurityProfile" },
+      "description": "Owner-only security profile and SOS preferences."
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/EmergencyContact" },
+      "description": "Owner-only pre-registered emergency contacts with phone numbers."
+    },
+    "/users/{userId}/vault_records/{recordId}": {
+      "schema": { "$ref": "#/entities/EncryptedVaultRecord" },
+      "description": "Owner-only AES-256-GCM encrypted SOS evidence and photo vault."
+    },
+    "/users/{userId}/location_trail/{pointId}": {
+      "schema": { "$ref": "#/entities/LocationTrailPoint" },
+      "description": "Owner-only live high-precision GPS breadcrumb log during SOS."
+    },
+    "/users/{userId}/linked_phones/{linkId}": {
+      "schema": { "$ref": "#/entities/LinkedPhone" },
+      "description": "Owner-only paired phones installed with Aegis SOS for direct in-app emergency alert delivery."
+    },
+    "/nearby_beacons/{beaconId}": {
+      "schema": { "$ref": "#/entities/NearbySosBeacon" },
+      "description": "Active PII-free SOS distress beacons partitioned by spatial gridCell for 100m nearby responder alerts."
+    },
+    "/pairing_codes/{code}": {
+      "schema": { "$ref": "#/entities/DevicePairingCode" },
+      "description": "Direct-lookup (no list) pairing code directory enabling multi-phone linking."
+    },
+    "/in_app_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/InAppSosAlert" },
+      "description": "Real-time in-app SOS alerts, emergency info, live GPS, and spot photos scoped strictly to sender and linked recipient phones."
+    }
+  }
+}

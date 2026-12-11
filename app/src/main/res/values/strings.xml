@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Aegis SOS</string>
+    <string name="app_tagline">Encrypted Emergency Beacon &amp; Cloud Vault</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_sos">Beacon</string>
+    <string name="nav_nearby">Nearby 100m</string>
+    <string name="nav_contacts">Contacts</string>
+    <string name="nav_vault">Cloud Vault</string>
+    <string name="sos_hold_instruction">HOLD 2 SECONDS TO TRIGGER SOS</string>
+    <string name="sos_active_banner">EMERGENCY SOS ACTIVE</string>
+    <string name="sos_disarm_action">Disarm SOS</string>
+    <string name="biometric_unlock_title">Unlock Aegis Security Vault</string>
+    <string name="biometric_unlock_subtitle">Verify your identity to access encrypted evidence or disarm SOS</string>
+    <string name="offline_mode_banner">Offline Mode — Evidence encrypted &amp; cached locally; auto-syncing when online</string>
+    <string name="permissions_required_banner">Grant GPS, Camera &amp; SMS permissions for full automatic SOS protection</string>
+    <string name="grant_permissions">Enable Protection</string>
+    <string name="send_mms_photo">Send Photo via MMS/SMS</string>
+    <string name="add_contact">Add Contact</string>
+    <string name="sync_now">Sync Vault Now</string>
+</resources>

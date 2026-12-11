@@ -1,0 +1,420 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLat(lat) {
+      return lat is number && lat >= -90.0 && lat <= 90.0;
+    }
+
+    function isValidLng(lng) {
+      return lng is number && lng >= -180.0 && lng <= 180.0;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    // Note: createdAt upper-bound (<= request.time) is enforced on CREATE;
+    // on UPDATE, immutability (incoming().createdAt == existing().createdAt) is enforced
+    // so distributed server commit timestamps never cause spurious skew denials.
+
+    function isValidUserSecurityProfile(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'biometricLockEnabled', 'autoCameraEnabled',
+               'nearbyRadiusMeters', 'customSosMessage', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'biometricLockEnabled', 'autoCameraEnabled',
+               'nearbyRadiusMeters', 'customSosMessage', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.biometricLockEnabled is bool &&
+             data.autoCameraEnabled is bool &&
+             data.nearbyRadiusMeters is number && data.nearbyRadiusMeters >= 10.0 && data.nearbyRadiusMeters <= 500.0 &&
+             data.customSosMessage is string && data.customSosMessage.size() >= 1 && data.customSosMessage.size() <= 240 &&
+             data.createdAt is timestamp &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEmergencyContact(data) {
+      return data.keys().hasAll([
+               'name', 'phoneNumber', 'relationship', 'autoSmsEnabled',
+               'priorityOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'name', 'phoneNumber', 'relationship', 'autoSmsEnabled',
+               'priorityOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 5 && data.phoneNumber.size() <= 25 &&
+             data.relationship is string && data.relationship.size() >= 1 && data.relationship.size() <= 40 &&
+             data.autoSmsEnabled is bool &&
+             data.priorityOrder is int && data.priorityOrder >= 1 && data.priorityOrder <= 20 &&
+             data.createdAt is timestamp &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEncryptedVaultRecord(data) {
+      return data.keys().hasAll([
+               'incidentId', 'cipherTextBase64', 'ivBase64', 'sha256Hash',
+               'encryptionAlgo', 'hasPhotoEvidence', 'latitude', 'longitude',
+               'accuracyMeters', 'smsRecipientsCount', 'nearbyAlertSent',
+               'capturedOffline', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'incidentId', 'cipherTextBase64', 'ivBase64', 'sha256Hash',
+               'encryptionAlgo', 'hasPhotoEvidence', 'latitude', 'longitude',
+               'accuracyMeters', 'smsRecipientsCount', 'nearbyAlertSent',
+               'capturedOffline', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.incidentId is string && data.incidentId.size() >= 1 && data.incidentId.size() <= 128 &&
+             data.cipherTextBase64 is string && data.cipherTextBase64.size() >= 1 && data.cipherTextBase64.size() <= 600000 &&
+             data.ivBase64 is string && data.ivBase64.size() >= 1 && data.ivBase64.size() <= 64 &&
+             data.sha256Hash is string && data.sha256Hash.size() >= 1 && data.sha256Hash.size() <= 128 &&
+             data.encryptionAlgo is string && data.encryptionAlgo == 'AES-256-GCM' &&
+             data.hasPhotoEvidence is bool &&
+             isValidLat(data.latitude) &&
+             isValidLng(data.longitude) &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 50000.0 &&
+             data.smsRecipientsCount is int && data.smsRecipientsCount >= 0 && data.smsRecipientsCount <= 100 &&
+             data.nearbyAlertSent is bool &&
+             data.capturedOffline is bool &&
+             data.status is string && data.status in ['ACTIVE', 'RESOLVED'] &&
+             data.createdAt is timestamp &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLocationTrailPoint(data) {
+      return data.keys().hasAll([
+               'incidentId', 'latitude', 'longitude', 'accuracyMeters', 'speedMps', 'recordedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'incidentId', 'latitude', 'longitude', 'accuracyMeters', 'speedMps', 'recordedAt'
+             ]) &&
+             data.incidentId is string && data.incidentId.size() >= 1 && data.incidentId.size() <= 128 &&
+             isValidLat(data.latitude) &&
+             isValidLng(data.longitude) &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 50000.0 &&
+             data.speedMps is number && data.speedMps >= 0.0 && data.speedMps <= 500.0 &&
+             isValidTimestamp(data.recordedAt);
+    }
+
+    function isValidNearbySosBeacon(data) {
+      return data.keys().hasAll([
+               'senderUid', 'senderAlias', 'gridCell', 'latitude', 'longitude',
+               'accuracyMeters', 'radiusMeters', 'alertMessage', 'status',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'senderUid', 'senderAlias', 'gridCell', 'latitude', 'longitude',
+               'accuracyMeters', 'radiusMeters', 'alertMessage', 'status',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderAlias is string && data.senderAlias.size() >= 1 && data.senderAlias.size() <= 40 &&
+             data.gridCell is string && data.gridCell.size() >= 3 && data.gridCell.size() <= 32 &&
+             data.gridCell.matches('^-?[0-9]+_-?[0-9]+$') &&
+             isValidLat(data.latitude) &&
+             isValidLng(data.longitude) &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 50000.0 &&
+             data.radiusMeters is number && data.radiusMeters >= 10.0 && data.radiusMeters <= 500.0 &&
+             data.alertMessage is string && data.alertMessage.size() >= 1 && data.alertMessage.size() <= 240 &&
+             data.status is string && data.status in ['ACTIVE', 'RESOLVED'] &&
+             data.createdAt is timestamp &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDevicePairingCode(data) {
+      return data.keys().hasAll([
+               'ownerUid', 'displayName', 'deviceLabel', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'ownerUid', 'displayName', 'deviceLabel', 'createdAt', 'updatedAt'
+             ]) &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.deviceLabel is string && data.deviceLabel.size() >= 1 && data.deviceLabel.size() <= 60 &&
+             data.createdAt is timestamp &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLinkedPhone(data) {
+      return data.keys().hasAll([
+               'peerUid', 'peerName', 'peerDeviceLabel', 'pairingCode', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'peerUid', 'peerName', 'peerDeviceLabel', 'pairingCode', 'createdAt', 'updatedAt'
+             ]) &&
+             data.peerUid is string && data.peerUid.size() >= 1 && data.peerUid.size() <= 128 &&
+             data.peerName is string && data.peerName.size() >= 1 && data.peerName.size() <= 60 &&
+             data.peerDeviceLabel is string && data.peerDeviceLabel.size() >= 1 && data.peerDeviceLabel.size() <= 60 &&
+             data.pairingCode is string && data.pairingCode.size() >= 4 && data.pairingCode.size() <= 24 &&
+             data.createdAt is timestamp &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInAppSosAlert(data) {
+      return data.keys().hasAll([
+               'incidentId', 'senderUid', 'senderName', 'senderDevice', 'triggerMethod',
+               'alertMessage', 'extraInfo', 'latitude', 'longitude', 'accuracyMeters',
+               'hasPhoto', 'photoBase64', 'recipientUids', 'acknowledgedByUids',
+               'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'incidentId', 'senderUid', 'senderName', 'senderDevice', 'triggerMethod',
+               'alertMessage', 'extraInfo', 'latitude', 'longitude', 'accuracyMeters',
+               'hasPhoto', 'photoBase64', 'recipientUids', 'acknowledgedByUids',
+               'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.incidentId is string && data.incidentId.size() >= 1 && data.incidentId.size() <= 128 &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.senderDevice is string && data.senderDevice.size() >= 1 && data.senderDevice.size() <= 60 &&
+             data.triggerMethod is string && data.triggerMethod in ['BIOMETRIC_SENSOR', 'LONG_PRESS', 'IN_APP_INFO'] &&
+             data.alertMessage is string && data.alertMessage.size() >= 1 && data.alertMessage.size() <= 300 &&
+             data.extraInfo is string && data.extraInfo.size() <= 500 &&
+             isValidLat(data.latitude) &&
+             isValidLng(data.longitude) &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 50000.0 &&
+             data.hasPhoto is bool &&
+             data.photoBase64 is string && data.photoBase64.size() <= 260000 &&
+             data.recipientUids is list && data.recipientUids.size() >= 1 && data.recipientUids.size() <= 20 &&
+             data.recipientUids[0] is string &&
+             data.acknowledgedByUids is list && data.acknowledgedByUids.size() <= 20 &&
+             (data.acknowledgedByUids.size() == 0 || data.acknowledgedByUids[0] is string) &&
+             data.status is string && data.status in ['ACTIVE', 'RESOLVED'] &&
+             data.createdAt is timestamp &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private User Security Profile (Owner-Only)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserSecurityProfile(incoming(), userId) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserSecurityProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'biometricLockEnabled', 'autoCameraEnabled',
+                         'nearbyRadiusMeters', 'customSosMessage', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Emergency Contacts (Owner-Only PII Isolation)
+      match /contacts/{contactId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(contactId);
+        allow create: if isOwner(userId) &&
+                         isValidId(contactId) &&
+                         isValidEmergencyContact(incoming()) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if isOwner(userId) &&
+                         isValidId(contactId) &&
+                         isValidEmergencyContact(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'phoneNumber', 'relationship', 'autoSmsEnabled',
+                           'priorityOrder', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(contactId);
+      }
+
+      // 3. Encrypted Cloud Vault Evidence Records (Owner-Only, Terminal State Locking)
+      match /vault_records/{recordId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow create: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         isValidEncryptedVaultRecord(incoming()) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         isValidEncryptedVaultRecord(incoming()) &&
+                         existing().status != 'RESOLVED' &&
+                         incoming().incidentId == existing().incidentId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Resolve incident
+                           (incoming().status == 'RESOLVED' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                           // Action: Attach encrypted photo or update live coordinates/SMS count while active
+                           (incoming().status == 'ACTIVE' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'cipherTextBase64', 'ivBase64', 'sha256Hash', 'hasPhotoEvidence',
+                              'latitude', 'longitude', 'accuracyMeters',
+                              'smsRecipientsCount', 'nearbyAlertSent', 'updatedAt'
+                            ]))
+                         );
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      // 4. Live High-Precision GPS Breadcrumb Trail (Owner-Only, Append-Only)
+      match /location_trail/{pointId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(pointId);
+        allow create: if isOwner(userId) &&
+                         isValidId(pointId) &&
+                         isValidLocationTrailPoint(incoming());
+        allow delete: if isOwner(userId) && isValidId(pointId);
+      }
+
+      // 5. Linked Peer Phones for Multi-Phone In-App SOS Delivery (Owner-Only)
+      match /linked_phones/{linkId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(linkId);
+        allow create: if isOwner(userId) &&
+                         isValidId(linkId) &&
+                         isValidLinkedPhone(incoming()) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if isOwner(userId) &&
+                         isValidId(linkId) &&
+                         isValidLinkedPhone(incoming()) &&
+                         incoming().peerUid == existing().peerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'peerName', 'peerDeviceLabel', 'pairingCode', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(linkId);
+      }
+    }
+
+    // 6. Nearby 100m Emergency Beacons (PII-Free, Query-Enforced, Terminal State Locking)
+    match /nearby_beacons/{beaconId} {
+      allow get: if isSignedIn() &&
+                    isValidId(beaconId) &&
+                    (existing().senderUid == request.auth.uid || existing().status == 'ACTIVE');
+      allow list: if isSignedIn() &&
+                     (resource.data.senderUid == request.auth.uid || resource.data.status == 'ACTIVE');
+      allow create: if isSignedIn() &&
+                       isValidId(beaconId) &&
+                       isValidNearbySosBeacon(incoming()) &&
+                       incoming().senderUid == request.auth.uid &&
+                       incoming().status == 'ACTIVE' &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if isSignedIn() &&
+                       isValidId(beaconId) &&
+                       isValidNearbySosBeacon(incoming()) &&
+                       existing().senderUid == request.auth.uid &&
+                       incoming().senderUid == existing().senderUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status != 'RESOLVED' &&
+                       (
+                         // Action: Update live GPS position & spatial grid cell
+                         (incoming().status == 'ACTIVE' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'latitude', 'longitude', 'accuracyMeters', 'gridCell', 'updatedAt'
+                          ])) ||
+                         // Action: Mark distress beacon resolved (terminal state)
+                         (incoming().status == 'RESOLVED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() &&
+                       isValidId(beaconId) &&
+                       existing().senderUid == request.auth.uid;
+    }
+
+    // 7. Device Pairing Code Directory (Exact-Get Lookup Only — No List Scraping)
+    match /pairing_codes/{code} {
+      allow get: if isSignedIn() && isValidId(code);
+      allow create: if isSignedIn() &&
+                       isValidId(code) &&
+                       isValidDevicePairingCode(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if isSignedIn() &&
+                       isValidId(code) &&
+                       isValidDevicePairingCode(incoming()) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'deviceLabel', 'updatedAt'
+                       ]);
+      allow delete: if isSignedIn() &&
+                       isValidId(code) &&
+                       existing().ownerUid == request.auth.uid;
+    }
+
+    // 8. Real-Time Multi-Phone In-App SOS Alerts (Sender + Authorized Linked Recipients Only)
+    match /in_app_alerts/{alertId} {
+      allow get: if isSignedIn() &&
+                    isValidId(alertId) &&
+                    (existing().senderUid == request.auth.uid ||
+                     request.auth.uid in existing().recipientUids);
+      allow list: if isSignedIn() &&
+                     (resource.data.senderUid == request.auth.uid ||
+                      request.auth.uid in resource.data.recipientUids);
+      allow create: if isSignedIn() &&
+                       isValidId(alertId) &&
+                       isValidInAppSosAlert(incoming()) &&
+                       incoming().senderUid == request.auth.uid &&
+                       incoming().status == 'ACTIVE' &&
+                       incoming().acknowledgedByUids.size() == 0 &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if isSignedIn() &&
+                       isValidId(alertId) &&
+                       isValidInAppSosAlert(incoming()) &&
+                       incoming().senderUid == existing().senderUid &&
+                       incoming().incidentId == existing().incidentId &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status != 'RESOLVED' &&
+                       (
+                         // Action: Sender updates live GPS or sends live emergency info note
+                         (existing().senderUid == request.auth.uid &&
+                          incoming().status == 'ACTIVE' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'latitude', 'longitude', 'accuracyMeters', 'extraInfo', 'updatedAt'
+                          ])) ||
+                         // Action: Sender marks alert resolved (terminal state)
+                         (existing().senderUid == request.auth.uid &&
+                          incoming().status == 'RESOLVED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                         // Action: Linked recipient phone acknowledges receiving the alert
+                         (request.auth.uid in existing().recipientUids &&
+                          incoming().status == existing().status &&
+                          request.auth.uid in incoming().acknowledgedByUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'acknowledgedByUids', 'updatedAt'
+                          ]))
+                       );
+      allow delete: if isSignedIn() &&
+                       isValidId(alertId) &&
+                       existing().senderUid == request.auth.uid;
+    }
+  }
+}
